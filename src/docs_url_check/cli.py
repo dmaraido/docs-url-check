@@ -840,7 +840,7 @@ def cmd_check(pw, args):
     slim = [(u, {k: v for k, v in r.items() if k != "title"})
             for u, r in results]
     print_report(slim, links,
-                 article=f"KCS {aid}: {data.get('kbase', {}).get('title', '?')})")
+                 article=f"KCS {aid}: {data.get('kbase', {}).get('title', '?')}")
     bad = [u for u, r in results
            if r["verdict"] not in ("OK", "MANUAL", "AKAMAI_BLOCKED")]
     print(f"# {len(bad)} link(s) need attention")
