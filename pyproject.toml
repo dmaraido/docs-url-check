@@ -1,0 +1,17 @@
+[project]
+name = "docs-url-check"
+version = "0.1.0"
+description = "Live-verify Red Hat documentation URLs; check KCS articles for reorg-broken links"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "playwright>=1.40",
+]
+license = { text = "MIT" }
+
+[project.scripts]
+docs-url-check = "docs_url_check.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
