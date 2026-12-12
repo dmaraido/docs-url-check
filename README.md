@@ -27,6 +27,15 @@ or run straight from a clone without installing:
 $ uv run docs-url-check --url '<candidate-url>'
 ```
 
+## Uninstall
+
+```console
+$ uv tool uninstall docs-url-check
+```
+
+(The run-from-a-clone flow installs nothing — just delete the clone
+directory.)
+
 ## Usage
 
 ```console
