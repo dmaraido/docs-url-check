@@ -41,16 +41,43 @@ directory.)
 ```console
 $ docs-url-check --url URL [URL ...]   # live-verify URL(s); a reorg-broken one
                                         # also gets a new, live-verified
-                                        # replacement proposed
+                                        # replacement proposed (URLs not from
+                                        # docs.redhat.com are discarded)
 $ docs-url-check --kcs 7049796 [ID ...]  # check KCS article(s) for reorg-broken
-                                        # links; lists the article's docs URLs
-                                        # (ok/FIX) and prints new, live-verified
-                                        # replacement URL(s) when found
+                                        # links
 ```
+
+`--url` output: an ok URL prints just `OK: <url>`; otherwise the URL is
+followed by its replacement:
+
+```console
+** OLD ** https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/advanced_networking/changing-cluster-network-mtu
+** NEW ** https://docs.redhat.com/en/documentation/red_hat_openshift/4.22/optimize-nw_cluster_mtu_change__tune_network_performance
+```
+
+`--kcs` output: the article's existing docs URLs are listed one per line —
+`[OK] <url>` when ok, or `[NOTOK] <old-url>` followed by `[NEW] <new-url>`
+(auto-verified replacement) or `[N/A] <reason>` when none can be found —
+plus a footer line stating how many of the existing docs URLs need to be
+fixed:
+
+```console
+existing docs URLs (20):
+  [OK] https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/configuring_and_managing_networking/index
+
+  [NOTOK] https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/advanced_networking/changing-cluster-network-mtu
+  [NEW] https://docs.redhat.com/en/documentation/red_hat_openshift/4.20/optimize-nw_cluster_mtu_change__tune_network_performance
+
+# 16 of 20 existing doc URL(s) need to be fixed
+```
+
+The markers are colored when stdout is a terminal (`[OK]`/`[NEW]` green,
+`[NOTOK]` red, `[N/A]` orange; `NO_COLOR` disables, `CLICOLOR_FORCE`
+forces); piped output carries no escape codes.
 
 The `--url`/`--kcs` flags are optional — bare values are dispatched by
 shape: a KCS ID runs like `--kcs`, a URL like `--url` (`--sso-user` still
-applies). An ok URL prints just `OK: <url>`.
+applies):
 
 ```console
 $ docs-url-check 7049796                # same as --kcs 7049796
@@ -68,8 +95,11 @@ run two Chrome-profile-sharing tools at once (profile SingletonLock).
 
 `docs-url-check --help` shows the public interface. Internal modes (`--toc`,
 `--wayback`, `--full <id>` for a live check of every link in an article,
-`--json`) exist but are hidden; read
-the module docstring (`src/docs_url_check/cli.py`) for details.
+`--json`, `--agent`) exist but are hidden; read
+the module docstring (`src/docs_url_check/cli.py`) for details. For agents:
+`--json` carries a `fallback` field per unresolved entry, and `--agent`
+appends a one-line fallback pointer to the human-format output — the human
+default output never mentions it.
 
 ## Tests
 
