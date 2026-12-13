@@ -5,13 +5,15 @@ articles for broken/rotted doc links (docs.redhat.com reorg damage).
 Usage:
     docs-url-check --url URL [URL ...]   # live-verify URL(s); a reorg-broken
                                              # one also gets a new, live-verified
-                                             # replacement proposed
+                                             # replacement proposed (anything not
+                                             # from docs.redhat.com is discarded,
+                                             # with a note on stderr)
     docs-url-check --kcs ID [ID ...]     # check KCS article(s) for links
                                              # broken by the reorg (products
                                              # migrated to the new flat docs
                                              # platform); lists the article's
-                                             # docs URLs ([OK], or [FIX] with
-                                             # a [NEW]/[N/A] line)
+                                             # docs URLs ([OK]/[NEW] green, [NOTOK]
+                                             # red, [N/A] orange)
     --sso-user USERNAME (or env RHKB_SSO_USER):
                                              # Red Hat username, auto-filled
                                              # on the SSO form when a login
@@ -73,6 +75,22 @@ from docs_url_check import portal as rhkb
 DOCS_HOST = "docs.redhat.com"
 ACCESS_HOST = "access.redhat.com"
 ANCHOR_WAIT_MS = 8000  # SPA pages need time to render section ids
+
+
+def _use_color():
+    if os.environ.get("NO_COLOR") is not None:
+        return False
+    if os.environ.get("CLICOLOR_FORCE") is not None:
+        return True
+    return sys.stdout.isatty()
+
+
+USE_COLOR = _use_color()
+GREEN, RED, ORANGE, RESET = "\x1b[32m", "\x1b[31m", "\x1b[38;5;208m", "\x1b[0m"
+
+
+def color(text, code):
+    return f"{code}{text}{RESET}" if USE_COLOR else text
 
 # Agent-facing only (never printed in human CLI output): the pointer an
 # agent needs for the hits the tool cannot auto-remap. Human output stays
@@ -726,14 +744,16 @@ def cmd_reorg(pw, args):
             for url in art["doc_urls"]:
                 r = hits_by_url.get(url)
                 if r is None:
-                    print(f"  [OK] {url}")
+                    print(f"  {color('[OK]', GREEN)} {url}")
+                    print()
                     continue
-                print(f"  [FIX] {url}")
+                print(f"  {color('[NOTOK]', RED)} {url}")
                 new_url, reason = fix_replacement(r)
                 if new_url:
-                    print(f"  [NEW] {new_url}")
+                    print(f"  {color('[NEW]', GREEN)} {new_url}")
                 else:
-                    print(f"  [N/A] {reason}")
+                    print(f"  {color('[N/A]', ORANGE)} {reason}")
+                print()
     n = sum(len(a["hits"]) for a in articles)
     nu = len(unique)
     total_docs = sum(a["doc_links"] for a in articles)
@@ -822,11 +842,21 @@ def cmd_check(pw, args):
 
 
 def cmd_verify(pw, args):
+    urls = []
+    for url in args.verify:
+        if urlsplit(url).netloc == DOCS_HOST:
+            urls.append(url)
+        else:
+            print(f"[docs-url-check] skipping non-docs.redhat.com URL: "
+                  f"{url}", file=sys.stderr)
+    if not urls:
+        sys.exit("error: no docs.redhat.com URLs to check")
+
     context = rhkb.launch(pw, headless=False)
     results, remaps = [], {}
     try:
         page = context.new_page()
-        for url in args.verify:
+        for url in urls:
             res = check_url(context, page, url)
             results.append((url, res))
             if res.get("verdict") not in ("OK", "MANUAL", "AKAMAI_BLOCKED"):
@@ -856,7 +886,6 @@ def cmd_verify(pw, args):
             print(f"** NEW ** {rem['url']}")
         elif res.get("verdict") == "OK":
             print(f"OK: {url}")   # ok URL - just say so, no old/new pair
-            continue
         else:
             why = rem.get("error") if rem else res.get("verdict")
             print(f"** OLD ** {url}")
