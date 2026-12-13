@@ -62,7 +62,7 @@ plus a footer line stating how many of the existing docs URLs need to be
 fixed:
 
 ```console
-existing docs URLs (20):
+Existing docs URLs (20):
   [OK] https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/configuring_and_managing_networking/index
 
   [NOTOK] https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/advanced_networking/changing-cluster-network-mtu
