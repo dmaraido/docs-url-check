@@ -31,7 +31,7 @@ on the first run:
 ```console
 $ git clone https://github.com/dmaraido/docs-url-check.git
 $ cd docs-url-check
-$ uv run docs-url-check --url '<candidate-url>'
+$ uv run docs-url-check '<candidate-url>'
 ```
 
 ## Uninstall
@@ -46,15 +46,12 @@ directory.)
 ## Usage
 
 ```console
-$ docs-url-check --url URL [URL ...]   # live-verify URL(s); a reorg-broken one
-                                        # also gets a new, live-verified
-                                        # replacement proposed (URLs not from
-                                        # docs.redhat.com are discarded)
-$ docs-url-check --kcs 7049796 [ID ...]  # check KCS article(s) for reorg-broken
-                                        # links
+$ docs-url-check 7049796   # check KCS article 7049796 for reorg-broken doc links
+$ docs-url-check '<url>'   # live-verify a docs.redhat.com URL (proposes a fix)
+$ docs-url-check --help    # all options, output formats and examples
 ```
 
-`--url` output: an ok URL prints just `OK: <url>`; otherwise the URL is
+A URL check prints: an ok URL prints just `OK: <url>`; otherwise the URL is
 followed by its replacement:
 
 ```console
@@ -62,7 +59,7 @@ followed by its replacement:
 ** NEW ** https://docs.redhat.com/en/documentation/red_hat_openshift/4.22/optimize-nw_cluster_mtu_change__tune_network_performance
 ```
 
-`--kcs` output: the article's existing docs URLs are listed one per line —
+An article check lists the article's existing docs URLs one per line —
 `[OK] <url>` when ok, or `[NOTOK] <old-url>` followed by `[NEW] <new-url>`
 (auto-verified replacement) or `[N/A] <reason>` when none can be found —
 plus a footer line stating how many of the existing docs URLs need to be
@@ -82,15 +79,6 @@ The markers are colored when stdout is a terminal (`[OK]`/`[NEW]` green,
 `[NOTOK]` red, `[N/A]` orange; `NO_COLOR` disables, `CLICOLOR_FORCE`
 forces); piped output carries no escape codes.
 
-The `--url`/`--kcs` flags are optional — bare values are dispatched by
-shape: a KCS ID runs like `--kcs`, a URL like `--url` (`--sso-user` still
-applies):
-
-```console
-$ docs-url-check 7049796                # same as --kcs 7049796
-$ docs-url-check '<url>'                # same as --url '<url>'
-```
-
 Article fetching may need a Red Hat SSO login. Pass your username with
 `--sso-user <redhat-user>` or set `RHKB_SSO_USER` in the environment: the
 username is auto-filled on the SSO page, the password + 2FA are always typed
@@ -100,7 +88,7 @@ login page and continues automatically once you log in.
 Chrome windows start minimized (only the SSO login window is visible). Never
 run two Chrome-profile-sharing tools at once (profile SingletonLock).
 
-`docs-url-check --help` shows the public interface. Internal modes (`--toc`,
+`docs-url-check --help` shows the full option list, the output formats and examples. Internal modes (`--toc`,
 `--wayback`, `--full <id>` for a live check of every link in an article,
 `--json`, `--agent`) exist but are hidden; read
 the module docstring (`src/docs_url_check/cli.py`) for details. For agents:
