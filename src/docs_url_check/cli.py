@@ -977,7 +977,7 @@ def main():
         epilog="Examples:\n"
                "  docs-url-check <kcs-id or kcs-url>  # flags optional: same as --kcs\n"
                "  docs-url-check '<url>'            # flags optional: same as --url\n"
-               "  docs-url-check --kcs <kcs-id or kcs-url> --sso-user <redhat-user, e.g. rhn-support-<username>>\n"
+               "  docs-url-check --kcs <kcs-id or kcs-url> --sso-user <redhat-user>, e.g. rhn-support-<username>\n"
                "  docs-url-check --url '<candidate-url>'")
     # public interface (all that shows in --help)
     ap.add_argument("--url", nargs="+", metavar="URL", dest="verify",
