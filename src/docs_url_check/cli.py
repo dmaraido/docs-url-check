@@ -975,9 +975,9 @@ def main():
                     "articles for broken/reorg-damaged doc links.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Examples:\n"
-               "  docs-url-check 7150974            # flags optional: same as --kcs 7150974\n"
-               "  docs-url-check '<url>'            # flags optional: same as --url '<url>'\n"
-               "  docs-url-check --kcs 7150974 --sso-user <redhat-user>\n"
+               "  docs-url-check <kcs-id or kcs-url>  # flags optional: same as --kcs\n"
+               "  docs-url-check '<url>'            # flags optional: same as --url\n"
+               "  docs-url-check --kcs <kcs-id or kcs-url> --sso-user <redhat-user, e.g. rhn-support-<username>>\n"
                "  docs-url-check --url '<candidate-url>'")
     # public interface (all that shows in --help)
     ap.add_argument("--url", nargs="+", metavar="URL", dest="verify",
