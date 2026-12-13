@@ -31,7 +31,7 @@ on the first run:
 ```console
 $ git clone https://github.com/dmaraido/docs-url-check.git
 $ cd docs-url-check
-$ uv run docs-url-check '<candidate-url>'
+$ uv run docs-url-check '<docs-url>'
 ```
 
 ## Uninstall
