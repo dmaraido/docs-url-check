@@ -1,4 +1,4 @@
-# docs-url-check
+# Red Hat docs link checker — in KCS articles and plain URLs
 
 Live-verify Red Hat documentation URLs, and check KCS articles for links
 broken by the docs.redhat.com reorg (2026-11): products like OpenShift 4.20+
