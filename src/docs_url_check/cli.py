@@ -954,13 +954,27 @@ def _looks_like_url(a):
                                         "access.redhat.com/")))
 
 
+class _CapitalizedSectionsArgumentParser(argparse.ArgumentParser):
+    """Capitalize the first word of each help section header."""
+    def format_help(self):
+        text = super().format_help()
+        for old_hdr, new_hdr in (("usage:", "Usage:"),
+                                 ("positional arguments:",
+                                  "Positional arguments:"),
+                                 ("optional arguments:",
+                                  "Optional arguments:"),
+                                 ("options:", "Options:")):
+            text = text.replace(old_hdr, new_hdr, 1)
+        return text
+
+
 def main():
-    ap = argparse.ArgumentParser(
+    ap = _CapitalizedSectionsArgumentParser(
         prog="docs-url-check",
         description="Live-verify documentation URLs, and check Red Hat KCS "
                     "articles for broken/reorg-damaged doc links.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="examples:\n"
+        epilog="Examples:\n"
                "  docs-url-check 7150974            # flags optional: same as --kcs 7150974\n"
                "  docs-url-check '<url>'            # flags optional: same as --url '<url>'\n"
                "  docs-url-check --kcs 7150974 --sso-user <redhat-user>\n"
