@@ -9,9 +9,9 @@ Usage:
     docs-url-check --kcs ID [ID ...]     # check KCS article(s) for links
                                              # broken by the reorg (products
                                              # migrated to the new flat docs
-                                             # platform); prints the new,
-                                             # live-verified replacement URL
-                                             # for each remappable hit
+                                             # platform); lists the article's
+                                             # docs URLs ([OK], or [FIX] with
+                                             # a [NEW]/[N/A] line)
     --sso-user USERNAME (or env RHKB_SSO_USER):
                                              # Red Hat username, auto-filled
                                              # on the SSO form when a login
@@ -19,12 +19,25 @@ Usage:
                                              # time (the tool exits asking
                                              # for it if the session is gone)
 
-Internal options (used by the kcs-linkcheck skill; hidden from --help):
-    docs-url-check 7142081                # full live check of every link
-    docs-url-check 7142081 --json         # machine-readable output
+The --kcs/--url flags are OPTIONAL: bare positional arguments are
+dispatched by shape (a URL-like argument runs like --url, a KCS ID runs
+like --kcs):
+    docs-url-check 7049796               # == --kcs 7049796
+    docs-url-check '<url>'               # == --url '<url>'
+
+Internal options (hidden from --help):
+    docs-url-check --full 7142081        # full live check of every link
+    docs-url-check --full 7142081 --json # machine-readable output
     --toc red_hat_openshift_service_mesh/3.5 # list a docs book's topics
     --wayback URL                            # list Wayback Machine captures
     --no-remap                               # with --kcs: detection only
+    --agent                                  # human-format output that also
+                                             # prints the agent-facing fallback
+                                             # line for unresolved hits (human
+                                             # default and --json handle the
+                                             # fallback differently: --json
+                                             # carries it per unresolved entry,
+                                             # human output never mentions it)
     --remap-all                              # with --kcs: widen the candidate
                                              # search to the whole book
     --verify URL...                          # legacy alias of --url
@@ -60,6 +73,14 @@ from docs_url_check import portal as rhkb
 DOCS_HOST = "docs.redhat.com"
 ACCESS_HOST = "access.redhat.com"
 ANCHOR_WAIT_MS = 8000  # SPA pages need time to render section ids
+
+# Agent-facing only (never printed in human CLI output): the pointer an
+# agent needs for the hits the tool cannot auto-remap. Human output stays
+# free of any docs-MCP references.
+AGENT_FALLBACK = ("docs-MCP remap phase: redhat_docs_fetch(url=<old url>, "
+                  "query=<hint>) -> redhat_docs_search(<old section heading>) "
+                  "-> verify candidates with docs-url-check --url "
+                  "(skill: kcs-linkcheck)")
 
 
 def extract_links(data):
@@ -199,8 +220,8 @@ def fetch_article(pw, aid, sso_user=None):
 # old-anchor policy on flat pages).  Policy "drop": each old section became
 # its own page, old #fragment ids do not survive.  Policy "keep": topic pages
 # keep old section ids (minus the trailing '_<assembly>' suffix).
-# Add rows here as further products migrate (signals: flat URLs in MCP
-# search results, page_type "aem_topic" in redhat_docs_fetch, and old-style
+# Add rows here as further products migrate (signals: flat URLs in docs
+# search results, page_type "aem_topic" in fetched pages, and old-style
 # /html/ links PATH_DROPPED to the book root in --verify).  Not yet migrated:
 # red_hat_openshift_data_foundation (<=4.17 old-style), OCP <=4.19,
 # OSSM <=3.3, RHEL <=9.
@@ -284,7 +305,7 @@ def reorg_status(info):
 
 
 def search_hint(texts, info):
-    """Best guess of the old section title, for the docs-MCP search phase."""
+    """Best guess of the old section title (a search hint for manual mapping)."""
     for t in texts:
         if t:
             return t
@@ -303,13 +324,13 @@ def search_hint(texts, info):
 #
 # For BROKEN_REORG hits of products whose flat pages KEEP old anchor ids
 # (MIGRATIONS policy "keep": OSSM >=3.4, RHEL >=10), the new URL can be
-# found WITHOUT the docs MCP: the old #fragment (minus the trailing
+# found WITHOUT any external lookup: the old #fragment (minus the trailing
 # '_<assembly>' suffix) survives as an in-page section id on the new flat
 # page.  So: list the book's topic pages, shortlist by anchor-derived
 # tokens (with a stem fallback), then live-verify each candidate in Chrome
 # (path kept + id present in DOM).  Products with policy "drop" (OCP: each
-# old section became its own page, no anchors) still need the MCP search
-# phase - for those the tool emits the work order as before.
+# old section became its own page, no anchors) still need manual mapping -
+# for those the tool reports no automatic replacement.
 
 REMAP_STOP_TOKENS = {"ossm", "istio", "openshift", "red", "hat", "rhel"}
 REMAP_MAX_CANDIDATES = 30
@@ -506,7 +527,7 @@ def remap_broken_reorg(context, page, rec, remap_all=False):
         cand, basis = shortlist_candidates(topics, anchor)
         if not cand and not remap_all:
             return {"error": "no token-matched candidate (retry with "
-                             "--remap-all or use the docs-MCP phase)",
+                             "--remap-all)",
                     "checked": 0, "shortlist": 0, "topics": len(topics),
                     "basis": basis}
         scope = cand[:REMAP_MAX_CANDIDATES] if cand else \
@@ -528,7 +549,7 @@ def remap_broken_reorg(context, page, rec, remap_all=False):
     src = remap_tokens_src(rec)
     if not src:
         return {"error": "old URL has neither fragment nor path to derive "
-                         "a section title from (docs-MCP phase)"}
+                         "a section title from"}
     prod, ver, topics = book_topics(context, page, new_slug, rec["version"])
     if not topics:
         return {"error": f"no topics found for {prod}/{ver}"}
@@ -538,7 +559,7 @@ def remap_broken_reorg(context, page, rec, remap_all=False):
     if not scored:
         return {"error": "no confident candidate among the book's "
                          f"{len(topics)} topics (the old section may have "
-                         "no direct successor - docs-MCP phase)",
+                         "no direct successor)",
                 "checked": 0, "shortlist": 0, "topics": len(topics)}
     checked = 0
     for _score, u, _title in scored[:REMAP_MAX_CANDIDATES]:
@@ -576,8 +597,8 @@ def suggest_replacement(context, page, url, remap_all=False):
                "version": info["version"], "fragment": info["fragment"],
                "path": "/".join(info["rest"])}
         rem = remap_broken_reorg(context, page, rec, remap_all=remap_all)
-        return rem or {"error": "product not in the MIGRATIONS table "
-                                "(docs-MCP phase)"}
+        return rem or {"error": "product not supported by the "
+                                "automatic remapper"}
     if kind == "SUSPECT_ANCHOR":
         bare = url.split("#")[0]
         r = check_docs_page(page, bare)
@@ -607,12 +628,13 @@ def cmd_reorg(pw, args):
         data = fetch_article(pw, aid, args.sso_user)
         title = data.get("kbase", {}).get("title", "?")
         links = extract_links(data)
-        n_docs, hits = 0, []
+        n_docs, hits, doc_urls = 0, [], []
         for url, e in sorted(links.items()):
             info = parse_doc_url(url)
             if not info:
                 continue
             n_docs += 1
+            doc_urls.append(url)
             st = reorg_status(info)
             if not st:
                 continue
@@ -636,6 +658,7 @@ def cmd_reorg(pw, args):
             u.setdefault("articles", []).append(aid)
         articles.append({"id": aid, "title": title,
                          "links_total": len(links), "doc_links": n_docs,
+                         "doc_urls": doc_urls,
                          "hits": hits})
 
     # automated remap+verify, unless disabled or nothing to remap
@@ -666,118 +689,68 @@ def cmd_reorg(pw, args):
                         u["remap"] = r["remap"]
 
     if args.json:
+        for art in articles:
+            for r in art["hits"]:
+                if not (r.get("remap") or {}).get("url"):
+                    r["fallback"] = AGENT_FALLBACK
+        for u in unique.values():
+            if not (u.get("remap") or {}).get("url"):
+                u["fallback"] = AGENT_FALLBACK
         print(json.dumps({"articles": articles,
                           "unique": sorted(unique.values(),
                                            key=lambda r: r["url"])}, indent=2))
         return
 
-    DOC_PREFIX = f"https://{DOCS_HOST}/en/documentation/"
-
-    def elide(url):
-        """Strip the docs URL prefix so table rows stay short; the copy-ready
-        block below the table carries the full URL."""
-        return url[len(DOC_PREFIX):] if url.startswith(DOC_PREFIX) else url
-
-    def hit_row(idx, r):
-        """(idx, ver, kind, old url, status, action/new url) for one hit."""
+    def fix_replacement(r):
+        """(new_url, None) when a replacement was found, else
+        (None, reason) saying why there is no automatic one."""
         rem = r.get("remap")
         if rem and rem.get("url"):
-            status = ("VERIFIED" if rem.get("confidence", "anchor") == "anchor"
-                      else "CANDIDATE")
-            action = elide(rem["url"])
-        elif r["kind"] == "SUSPECT_SLUG":
-            status, action = "REVIEW", r["note"]
-        elif r["kind"] == "SUSPECT_ANCHOR":
-            status, action = "REVIEW", f"drop #fragment -> {split_url(r['url'])[0]}"
-        elif rem is not None:
-            status = "MANUAL"
-            action = rem.get("error", "use the docs-MCP remap phase")
-        else:
-            status, action = "MANUAL", "use the docs-MCP remap phase"
-        return (str(idx), f"v{r['version']}", r["kind"], elide(r["url"]),
-                status, action)
-
-    def split_url(url):
-        return url.split("#", 1)[0], ("#" + url.split("#", 1)[1]
-                                      if "#" in url else "")
-
-    def wrap_cell(text, w):
-        """Wrap text to width w, breaking at natural delimiters first
-        (spaces, /-_:?#=& for URLs), hard-break as last resort."""
-        chunks = re.findall(r".+?(?:[\s/_\-:.?=&#]|$)", str(text), re.S)
-        lines, cur = [], ""
-        for ch in chunks:
-            while len(ch) > w:
-                if cur:
-                    lines.append(cur)
-                    cur = ""
-                lines.append(ch[:w])
-                ch = ch[w:]
-            if not cur or len(cur) + len(ch) <= w:
-                cur += ch
-            else:
-                lines.append(cur)
-                cur = ch
-        if cur:
-            lines.append(cur)
-        return lines or [""]
-
-    def render_table(headers, widths, rows):
-        grid = [[wrap_cell(c, w) for c, w in zip(row, widths)]
-                for row in [headers] + rows]
-        def sep(l, m, rr):
-            return l + m.join("─" * (w + 2) for w in widths) + rr
-        def emit(cells):
-            print("│" + "│".join(f" {c:<{w}} " for c, w in
-                                 zip(cells, widths)) + "│")
-        print(sep("┌", "┬", "┐"))
-        for gi, rowcells in enumerate(grid):
-            height = max(len(c) for c in rowcells)
-            for i in range(height):
-                emit([c[i] if i < len(c) else "" for c in rowcells])
-            if gi == 0:
-                print(sep("├", "┼", "┤"))
-            elif gi == len(grid) - 1:
-                print(sep("└", "┴", "┘"))
+            return rem["url"], None
+        if rem and rem.get("error"):
+            return None, rem["error"]
+        if r["kind"] == "SUSPECT_ANCHOR":
+            return None, ("drop the #fragment -> "
+                          + r["url"].split("#", 1)[0])
+        if r["kind"] == "SUSPECT_SLUG":
+            return None, r.get("note") or "wrong product slug"
+        return None, "no automatic replacement (manual mapping needed)"
 
     for art in articles:
         print(f"\nKCS {art['id']}  {art['title']}")
         print(f"{art['links_total']} unique links · {art['doc_links']} doc · "
               f"{len(art['hits'])} reorg hit(s)")
-        if not art["hits"]:
-            continue
-        rows = [hit_row(i, r) for i, r in enumerate(art["hits"], 1)]
-        widths = [3, 7, 13, 40, 10, 40]
-        render_table(["#", "Version", "Kind", "Old URL", "Status", "New / action"],
-                     widths, [list(r) for r in rows])
-        # follow-up details for rows that are not resolved
-        for i, r in enumerate(art["hits"], 1):
-            if hit_row(i, r)[4] in ("VERIFIED", "CANDIDATE"):
-                continue
-            ts = ",".join(sorted({t for t in r["texts"] if t})) or "-"
-            print(f"  [{i}] {r['count']}x in {','.join(r['sections'])}  "
-                f"text: {ts!r}  search hint: {r['hint']!r}")
-        # copy-ready block: full new URLs, one per line, never wrapped
-        verified = [(i, r["remap"]["url"]) for i, r in enumerate(art["hits"], 1)
-                    if (r.get("remap") or {}).get("url")]
-        if verified:
-            print("new URLs (row):")
-            for i, url in verified:
-                print(f"{i}  {url}")
+        hits_by_url = {r["url"]: r for r in art["hits"]}
+        if art["doc_urls"]:
+            print(f"existing docs URLs ({len(art['doc_urls'])}):")
+            for url in art["doc_urls"]:
+                r = hits_by_url.get(url)
+                if r is None:
+                    print(f"  [OK] {url}")
+                    continue
+                print(f"  [FIX] {url}")
+                new_url, reason = fix_replacement(r)
+                if new_url:
+                    print(f"  [NEW] {new_url}")
+                else:
+                    print(f"  [N/A] {reason}")
     n = sum(len(a["hits"]) for a in articles)
     nu = len(unique)
+    total_docs = sum(a["doc_links"] for a in articles)
     print()
     print(f"# {n} hit(s) across {len(articles)} article(s)"
           + (f" ({nu} unique URL(s))" if len(articles) > 1 else ""))
+    if n:
+        print(f"# {n} of {total_docs} existing doc URL(s) need to be fixed")
     unmapped = sum(1 for a in articles for r in a["hits"]
-                   if r["kind"] == "BROKEN_REORG"
-                   and not (r.get("remap") or {}).get("url"))
+                   if not (r.get("remap") or {}).get("url"))
     if n == 0:
-        print("# all doc links pass the reorg checks - nothing to remap")
+        print(f"# all {total_docs} existing doc URL(s) are ok - nothing to fix")
     elif unmapped:
-        print(f"# {unmapped} BROKEN_REORG hit(s) without an automatically "
-              "verified replacement: use the docs-MCP remap phase per skill "
-              "kcs-linkcheck (fetch old -> search -> verify)")
+        print(f"# {unmapped} hit(s) without an automatically verified "
+              "replacement (manual mapping needed)")
+    if args.agent and unmapped:
+        print(f"# fallback: {AGENT_FALLBACK}")
 
 
 def fmt_result(r):
@@ -869,25 +842,36 @@ def cmd_verify(pw, args):
             {"url": u, "verdict": r.get("verdict"),
              "new": (remaps.get(u) or {}).get("url"),
              "new_basis": (remaps.get(u) or {}).get("basis"),
+             **({} if (remaps.get(u) or {}).get("url")
+                else {"fallback": AGENT_FALLBACK}),
              "detail": {k: v for k, v in r.items() if k != "title"}}
             for u, r in results], indent=2))
         return
 
-    # answer-first output: the new URL leads each block, old URL demoted
+    # old/new output: the old URL first, then the new one (user rule)
     for url, res in results:
         rem = remaps.get(url)
         if rem and rem.get("url"):
-            print(f"NEW: {rem['url']}")
+            print(f"** OLD ** {url}")
+            print(f"** NEW ** {rem['url']}")
         elif res.get("verdict") == "OK":
-            print(f"NEW: {url}")   # already valid - the URL itself is the answer
+            print(f"OK: {url}")   # ok URL - just say so, no old/new pair
+            continue
         else:
             why = rem.get("error") if rem else res.get("verdict")
-            print(f"NEW: no new URL found ({why})")
-        print(f"  old: {url}")
+            print(f"** OLD ** {url}")
+            print(f"** NEW ** no new URL found ({why})")
         if rem and rem.get("confidence") == "title":
             print("      (title-matched candidate - the old URL carries "
                   "no anchor to verify; confirm the page)")
         print()
+    if args.agent:
+        unresolved = [u for u, r in results
+                      if not (remaps.get(u) or {}).get("url")
+                      and r.get("verdict") != "OK"]
+        if unresolved:
+            print(f"# fallback for {len(unresolved)} unresolved URL(s): "
+                  f"{AGENT_FALLBACK}")
 
 
 def cmd_toc(pw, args):
@@ -928,6 +912,19 @@ def cmd_wayback(args):
         pass
 
 
+def _is_kcs_arg(a):
+    """A bare argument that denotes a KCS article (vs a URL)."""
+    return bool(re.fullmatch(r"\d+", a)
+                or re.search(r"(?:kb|solutions|articles)/\d+", a))
+
+
+def _looks_like_url(a):
+    """A bare argument that denotes a URL."""
+    a = a.lower()
+    return ("://" in a or a.startswith(("www.", "docs.redhat.com/",
+                                        "access.redhat.com/")))
+
+
 def main():
     ap = argparse.ArgumentParser(
         prog="docs-url-check",
@@ -935,8 +932,9 @@ def main():
                     "articles for broken/reorg-damaged doc links.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="examples:\n"
+               "  docs-url-check 7150974            # flags optional: same as --kcs 7150974\n"
+               "  docs-url-check '<url>'            # flags optional: same as --url '<url>'\n"
                "  docs-url-check --kcs 7150974 --sso-user <redhat-user>\n"
-               "  docs-url-check --kcs 7150974 7142081 --sso-user <user>\n"
                "  docs-url-check --url '<candidate-url>'")
     # public interface (all that shows in --help)
     ap.add_argument("--url", nargs="+", metavar="URL", dest="verify",
@@ -945,13 +943,20 @@ def main():
     ap.add_argument("--kcs", nargs="+", metavar="KCS", dest="reorg",
                     help="check KCS article(s) for reorg-broken links; "
                          "prints new, live-verified URL(s) when found")
+    ap.add_argument("items", nargs="*", metavar="KCS|URL",
+                    help="KCS ID(s) and/or URL(s), exactly as with "
+                         "--kcs/--url - the flags are optional; a bare "
+                         "value is dispatched by shape (an ID runs like "
+                         "--kcs, a URL like --url)")
     ap.add_argument("--sso-user", metavar="USERNAME",
                     help="Red Hat username for the SSO login (required "
                          "when the saved session is expired; fallback: "
                          "env RHKB_SSO_USER)")
     # internal options: kept working, but hidden from --help
-    ap.add_argument("article", nargs="?", help=argparse.SUPPRESS)
+    ap.add_argument("--full", nargs="+", metavar="KCS", dest="full",
+                    help=argparse.SUPPRESS)
     ap.add_argument("--json", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--agent", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--toc", metavar="PRODUCT/VERSION",
                     help=argparse.SUPPRESS)
     ap.add_argument("--wayback", metavar="URL", help=argparse.SUPPRESS)
@@ -968,25 +973,49 @@ def main():
     if not args.sso_user:
         args.sso_user = os.environ.get("RHKB_SSO_USER")
 
+    # bare positional arguments: dispatch by shape (the --kcs/--url flags
+    # are optional)
+    if args.items:
+        urls, ids, bad = [], [], []
+        for item in args.items:
+            if _is_kcs_arg(item):
+                ids.append(item)
+            elif _looks_like_url(item):
+                urls.append(item if "://" in item else f"https://{item}")
+            else:
+                bad.append(item)
+        if bad:
+            ap.error(f"cannot interpret as a KCS ID or a URL: "
+                     f"{', '.join(bad)}")
+        if args.json and urls and ids:
+            ap.error("--json does not support mixed bare KCS/URL arguments; "
+                     "use --kcs and --url separately")
+        args.reorg = (args.reorg or []) + ids
+        args.verify = (args.verify or []) + urls
+
+    ran = False
     with __import__("playwright.sync_api",
                     fromlist=["sync_playwright"]).sync_playwright() as pw:
         if args.reorg:
             cmd_reorg(pw, args)
-            return
+            ran = True
         if args.verify:
             cmd_verify(pw, args)
-            return
+            ran = True
         if args.toc:
             cmd_toc(pw, args)
-            return
+            ran = True
+        if args.full:
+            for a in args.full:
+                args.article = rhkb.article_id(a)
+                cmd_check(pw, args)
+            ran = True
     if args.wayback:
         cmd_wayback(args)
-        return
-    if not args.article:
-        ap.error("an article ID/URL is required (or --url/--kcs)")
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as pw:
-        cmd_check(pw, args)
+        ran = True
+    if not ran:
+        ap.error("a KCS ID or a URL is required "
+                 "(e.g. docs-url-check 7049796 or docs-url-check <url>)")
 
 
 if __name__ == "__main__":

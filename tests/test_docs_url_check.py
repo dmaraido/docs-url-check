@@ -103,6 +103,20 @@ SCORER_TESTS = [
 ]
 
 
+# bare-argument dispatch (the --kcs/--url flags are optional)
+DISPATCH_TESTS = [
+    ("7049796", "kcs"),
+    ("https://access.redhat.com/solutions/7049796", "kcs"),
+    ("kb/1234567", "kcs"),
+    ("articles/9876543", "kcs"),
+    ("https://docs.redhat.com/en/documentation/red_hat_openshift/4.22/administer-etcd", "url"),
+    ("docs.redhat.com/en/documentation/red_hat_openshift/4.22/administer-etcd", "url"),
+    ("https://access.redhat.com/documentation/en-us/openshift_container_platform/4.20/html/installing/index", "url"),
+    ("https://example.com/some/page", "url"),
+    ("foobar", None),
+]
+
+
 def main():
     fails = 0
     for url, want in CASES:
@@ -116,7 +130,13 @@ def main():
         ok = got == expected
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'} scorer {src!r}\n     got {got}")
-    total = len(CASES) + len(SCORER_TESTS)
+    for arg, want in DISPATCH_TESTS:
+        got = ("kcs" if mod._is_kcs_arg(arg)
+               else "url" if mod._looks_like_url(arg) else None)
+        ok = got == want
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'} dispatch {arg!r}\n     got={got} want={want}")
+    total = len(CASES) + len(SCORER_TESTS) + len(DISPATCH_TESTS)
     print(f"\n{total - fails}/{total} pass")
     return 1 if fails else 0
 

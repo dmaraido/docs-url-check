@@ -43,8 +43,18 @@ $ docs-url-check --url URL [URL ...]   # live-verify URL(s); a reorg-broken one
                                         # also gets a new, live-verified
                                         # replacement proposed
 $ docs-url-check --kcs 7049796 [ID ...]  # check KCS article(s) for reorg-broken
-                                        # links; prints new, live-verified
+                                        # links; lists the article's docs URLs
+                                        # (ok/FIX) and prints new, live-verified
                                         # replacement URL(s) when found
+```
+
+The `--url`/`--kcs` flags are optional — bare values are dispatched by
+shape: a KCS ID runs like `--kcs`, a URL like `--url` (`--sso-user` still
+applies). An ok URL prints just `OK: <url>`.
+
+```console
+$ docs-url-check 7049796                # same as --kcs 7049796
+$ docs-url-check '<url>'                # same as --url '<url>'
 ```
 
 Article fetching may need a Red Hat SSO login. Pass your username with
@@ -57,7 +67,8 @@ Chrome windows start minimized (only the SSO login window is visible). Never
 run two Chrome-profile-sharing tools at once (profile SingletonLock).
 
 `docs-url-check --help` shows the public interface. Internal modes (`--toc`,
-`--wayback`, full per-article audits, `--json`) exist but are hidden; read
+`--wayback`, `--full <id>` for a live check of every link in an article,
+`--json`) exist but are hidden; read
 the module docstring (`src/docs_url_check/cli.py`) for details.
 
 ## Tests
