@@ -17,13 +17,20 @@ live-verified replacement URL**.
 
 ## Install
 
+Either install it as a persistent command:
+
 ```console
 $ uv tool install git+https://github.com/dmaraido/docs-url-check.git
+$ docs-url-check --help
 ```
 
-or run straight from a clone without installing:
+(or run `uv tool upgrade docs-url-check` later to update it), or run it
+straight from a clone — nothing is installed, uv resolves the dependencies
+on the first run:
 
 ```console
+$ git clone https://github.com/dmaraido/docs-url-check.git
+$ cd docs-url-check
 $ uv run docs-url-check --url '<candidate-url>'
 ```
 
