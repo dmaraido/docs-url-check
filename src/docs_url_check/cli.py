@@ -735,12 +735,12 @@ def cmd_reorg(pw, args):
         return None, "no automatic replacement (manual mapping needed)"
 
     for art in articles:
-        print(f"\nKCS {art['id']}  {art['title']}")
+        print(f"\nKCS {art['id']} - {art['title']}")
         print(f"{art['links_total']} unique links · {art['doc_links']} doc · "
               f"{len(art['hits'])} reorg hit(s)")
         hits_by_url = {r["url"]: r for r in art["hits"]}
         if art["doc_urls"]:
-            print(f"existing docs URLs ({len(art['doc_urls'])}):")
+            print(f"Existing docs URLs ({len(art['doc_urls'])}):")
             for url in art["doc_urls"]:
                 r = hits_by_url.get(url)
                 if r is None:
